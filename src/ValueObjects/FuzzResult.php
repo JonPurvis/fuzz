@@ -57,7 +57,7 @@ final readonly class FuzzResult
         }
 
         return new self(
-            crashed: is_bool($data['crashed'] ?? null) ? $data['crashed'] : false,
+            crashed: is_bool($data['crashed'] ?? null) && $data['crashed'],
             runs: is_int($data['runs'] ?? null) ? $data['runs'] : 0,
             features: is_int($data['features'] ?? null) ? $data['features'] : 0,
             librarySize: is_int($data['librarySize'] ?? null) ? $data['librarySize'] : 0,
