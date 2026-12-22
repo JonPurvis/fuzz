@@ -82,12 +82,5 @@
             "@test:type-coverage",
             "@test:unit"
         ]
-    },
-    "extra": {
-        "pest": {
-            "plugins": [
-                "Fuzz\\Plugin"
-            ]
-        }
     }
 }

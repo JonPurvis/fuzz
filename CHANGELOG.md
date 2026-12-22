@@ -8,3 +8,24 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
 
 - Adds first version
+
+### Changed
+
+- Default library and crash directories are named after the test's file and name, so tests no longer share them. Existing `.pest/fuzz-library` directories are no longer used unless you pass a name to `run()`.
+- The worker always uses the PHP binary that is running the tests.
+
+### Fixed
+
+- Crash files from earlier runs no longer fail later runs.
+- Failed assertions such as `Assert::fail()` inside a target are reported as crashes.
+- Passing negated expectations inside a target are no longer reported as crashes.
+- Output containing "CRASH" is no longer mistaken for a crash.
+- Seeds and exception messages that are not valid UTF-8 no longer break the run.
+- Crashes on empty input include the payload.
+- Fatal errors in the target are reported as crashes.
+- Inline dictionary words may contain newlines and other control characters.
+- Temporary job directories are always removed.
+
+### Removed
+
+- The unused `FuzzTargetInterface` and `Plugin` classes.

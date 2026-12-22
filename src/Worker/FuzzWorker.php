@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Fuzz\Worker;
 
-use Closure;
 use Fuzz\Exceptions\FuzzException;
 use Fuzz\Library\LibraryManager;
 use Fuzz\Support\TargetSerializer;
@@ -13,232 +12,182 @@ use Fuzz\ValueObjects\FuzzResult;
 use PhpFuzzer\Config;
 use PhpFuzzer\Corpus;
 use PhpFuzzer\Fuzzer;
-use PHPUnit\Framework\ExpectationFailedException;
-use ReflectionClass;
+use PHPUnit\TextUI\Configuration\Registry;
 use ReflectionMethod;
+use ReflectionProperty;
 
+/**
+ * Runs inside the isolated process. Reads the job that ProcessRunner
+ * prepared in the job directory and writes result.json back to it.
+ *
+ * @internal
+ */
 final readonly class FuzzWorker
 {
+    private const int FATAL_ERRORS = E_ERROR | E_CORE_ERROR | E_COMPILE_ERROR;
+
     public function __construct(
         private TargetSerializer $serializer = new TargetSerializer,
         private LibraryManager $library = new LibraryManager,
     ) {}
 
-    public function run(string $jobDir): int
+    public function run(string $jobDir): void
     {
-        $configPath = $jobDir.DIRECTORY_SEPARATOR.'config.json';
-        $targetPath = $jobDir.DIRECTORY_SEPARATOR.'target.ser';
+        $configuration = $this->loadJob($jobDir);
+        $recorder = new TargetRecorder($configuration->allowedExceptions);
+        $fuzzer = $this->createFuzzer($configuration, $jobDir);
 
-        $raw = file_get_contents($configPath);
-        if ($raw === false) {
-            throw new FuzzException("Missing config at [{$configPath}].");
-        }
+        $this->reportFatalErrors($fuzzer, $recorder, $configuration, $jobDir);
 
-        /** @var array<string, mixed> $data */
-        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        $configuration = FuzzConfiguration::fromArray($data);
-
-        $autoload = isset($data['autoload']) && is_string($data['autoload']) ? $data['autoload'] : null;
-        if ($autoload !== null && is_file($autoload)) {
-            require_once $autoload;
-        }
-
-        if (! isset($data['libraryDir']) || ! is_string($data['libraryDir'])) {
-            throw new FuzzException('libraryDir missing.');
-        }
-
-        if (! isset($data['crashDir']) || ! is_string($data['crashDir'])) {
-            throw new FuzzException('crashDir missing.');
-        }
-
-        $libraryDir = $data['libraryDir'];
-        $crashDir = $data['crashDir'];
-        $this->library->ensureDirectory($libraryDir);
-        $this->library->ensureDirectory($crashDir);
-
-        $dictionaryPaths = [];
-        if (isset($data['dictionary']) && is_array($data['dictionary'])) {
-            foreach ($data['dictionary'] as $path) {
-                if (is_string($path) && $path !== '') {
-                    $dictionaryPaths[] = $path;
-                }
-            }
-        }
-
-        // Instrument before deserializing the target so Closure::fromCallable /
-        // class autoloads are intercepted. Loading the target first yields
-        // features:0 and php-fuzzer prints DUPLICATE CRASH without writing crash-*.txt.
-        $fuzzer = new Fuzzer;
-        $ref = new ReflectionClass(Fuzzer::class);
-
-        /** @var Config $config */
-        $config = $this->property($ref, $fuzzer, 'config');
-        $config->setMaxLen($configuration->maxLen);
-        $config->setAllowedExceptions($configuration->allowedExceptions);
-
-        foreach ($dictionaryPaths as $dictionaryPath) {
-            $config->addDictionary($dictionaryPath);
-        }
-
-        $this->setProperty($ref, $fuzzer, 'maxRuns', $configuration->runs);
-        $this->setProperty($ref, $fuzzer, 'timeout', $configuration->timeout);
-        $this->setProperty($ref, $fuzzer, 'maxCrashes', 1);
-        $this->setProperty($ref, $fuzzer, 'outputDir', $crashDir);
-
+        // Instrument before deserializing the target, so the classes it autoloads
+        // are intercepted. Otherwise no coverage is collected.
         $fuzzer->startInstrumentation();
         $this->invoke($fuzzer, 'setupTimeoutHandler');
         $this->invoke($fuzzer, 'setupErrorHandler');
-        $this->invoke($fuzzer, 'setupShutdownHandler');
 
-        $userTarget = $this->serializer->read($targetPath);
-        $config->setTarget($this->wrapTarget($userTarget));
+        $target = $this->serializer->read($jobDir.DIRECTORY_SEPARATOR.'target.ser');
+        $this->fuzzerConfig($fuzzer)->setTarget($recorder->wrap($target));
 
-        $fuzzer->setCorpusDir($libraryDir);
+        $fuzzer->fuzz();
 
-        // Capture crash text printed by php-fuzzer while still collecting structured result.
-        ob_start();
-        try {
-            $fuzzer->fuzz();
-        } finally {
-            $printed = ob_get_clean() ?: '';
+        $this->writeResult($fuzzer, $recorder, $configuration, $jobDir);
+    }
+
+    private function loadJob(string $jobDir): FuzzConfiguration
+    {
+        $path = $jobDir.DIRECTORY_SEPARATOR.'config.json';
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            throw new FuzzException("Unable to read config [{$path}].");
         }
 
+        /** @var array<string, mixed> $data */
+        $data = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+
+        if (is_string($data['autoload'] ?? null) && is_file($data['autoload'])) {
+            require_once $data['autoload'];
+        }
+
+        Registry::loadFrom($jobDir.DIRECTORY_SEPARATOR.'phpunit.ser');
+
+        return FuzzConfiguration::fromArray($data);
+    }
+
+    /**
+     * php-fuzzer only exposes these options through its CLI, hence the reflection.
+     */
+    private function createFuzzer(FuzzConfiguration $configuration, string $jobDir): Fuzzer
+    {
+        $fuzzer = new Fuzzer;
+        $fuzzer->setCorpusDir($configuration->libraryDir ?? throw new FuzzException('libraryDir missing.'));
+
+        $config = $this->fuzzerConfig($fuzzer);
+        $config->setMaxLen($configuration->maxLen);
+        $config->setAllowedExceptions($configuration->allowedExceptions);
+
+        foreach ($configuration->dictionary as $path) {
+            $config->addDictionary($path);
+        }
+
+        $this->setProperty($fuzzer, 'maxRuns', $configuration->runs);
+        $this->setProperty($fuzzer, 'timeout', $configuration->timeout);
+        $this->setProperty($fuzzer, 'maxCrashes', 1);
+        // php-fuzzer always writes its own crash file. Keep that in the disposable
+        // job directory; writeResult() saves crashes when the user wants them.
+        $this->setProperty($fuzzer, 'outputDir', $jobDir);
+
+        return $fuzzer;
+    }
+
+    private function reportFatalErrors(
+        Fuzzer $fuzzer,
+        TargetRecorder $recorder,
+        FuzzConfiguration $configuration,
+        string $jobDir,
+    ): void {
+        register_shutdown_function(function () use ($fuzzer, $recorder, $configuration, $jobDir): void {
+            $error = error_get_last();
+
+            if ($error === null || ($error['type'] & self::FATAL_ERRORS) === 0) {
+                return;
+            }
+
+            $recorder->recordFatalError(
+                "Fatal error: {$error['message']} in {$error['file']} on line {$error['line']}"
+            );
+
+            if ($recorder->crashInput() !== null) {
+                // The target may have used up the limit, leaving no room to report it.
+                ini_set('memory_limit', '-1');
+                $this->writeResult($fuzzer, $recorder, $configuration, $jobDir);
+            }
+        });
+    }
+
+    private function writeResult(
+        Fuzzer $fuzzer,
+        TargetRecorder $recorder,
+        FuzzConfiguration $configuration,
+        string $jobDir,
+    ): void {
         /** @var Corpus $corpus */
-        $corpus = $this->property($ref, $fuzzer, 'corpus');
-        $runsValue = $this->property($ref, $fuzzer, 'runs');
-        $runs = is_int($runsValue) ? $runsValue : 0;
-        $crashPath = $this->latestCrashFile($crashDir);
-        $crashed = $crashPath !== null || str_contains($printed, 'CRASH');
+        $corpus = $this->property($fuzzer, 'corpus');
+        /** @var int $runs */
+        $runs = $this->property($fuzzer, 'runs');
+        $crashInput = $recorder->crashInput();
 
-        if ($crashed) {
-            $payload = $crashPath !== null ? (file_get_contents($crashPath) ?: '') : null;
-            $exception = $this->extractCrashMessage($printed);
-
-            // CORPUS CRASH / some crash paths print "CRASH in {path}!" without writing crash-*.txt.
-            if (($payload === null || $payload === '') && preg_match('/^(?:CORPUS )?CRASH in (.+)!/m', $printed, $matches) === 1) {
-                $sourcePath = $matches[1];
-                if (is_file($sourcePath)) {
-                    $payload = file_get_contents($sourcePath) ?: '';
-                }
-            }
-
-            // DUPLICATE CRASH (and similar) leave no file; recover bytes from the fuzzer.
-            if ($payload === null || $payload === '') {
-                $lastInput = $this->property($ref, $fuzzer, 'lastInput');
-                if (is_string($lastInput)) {
-                    $payload = $lastInput;
-                }
-            }
-
-            if ($crashPath === null && $configuration->saveCrashes && is_string($payload)) {
-                $crashPath = $this->library->writeCrash($crashDir, $payload);
-            }
-
-            if (! $configuration->saveCrashes && $crashPath !== null) {
-                @unlink($crashPath);
-                $crashPath = null;
-            }
-
-            $result = new FuzzResult(
+        $result = $crashInput === null
+            ? FuzzResult::success($runs, $corpus->getNumFeatures(), $corpus->getNumCorpusEntries())
+            : new FuzzResult(
                 crashed: true,
                 runs: $runs,
                 features: $corpus->getNumFeatures(),
                 librarySize: $corpus->getNumCorpusEntries(),
-                payload: $payload,
-                exception: $exception,
-                crashPath: $crashPath,
+                payload: $crashInput,
+                exception: $recorder->crashMessage(),
+                crashPath: $this->saveCrash($configuration, $crashInput),
                 message: 'CRASH',
             );
-            $this->emit($result);
 
-            return 1;
+        $path = $jobDir.DIRECTORY_SEPARATOR.'result.json';
+        $json = json_encode($result->toArray(), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        if (file_put_contents($path, $json) === false) {
+            throw new FuzzException("Unable to write result [{$path}].");
         }
-
-        $result = FuzzResult::success($runs, $corpus->getNumFeatures(), $corpus->getNumCorpusEntries());
-        $this->emit($result);
-
-        return 0;
     }
 
-    private function wrapTarget(Closure $userTarget): Closure
+    private function saveCrash(FuzzConfiguration $configuration, string $input): ?string
     {
-        return static function (string $input) use ($userTarget): void {
-            try {
-                $userTarget($input);
-            } catch (ExpectationFailedException $expectationFailedException) {
-                throw new \Error($expectationFailedException->getMessage(), 0, $expectationFailedException);
-            }
-        };
-    }
-
-    private function latestCrashFile(string $crashDir): ?string
-    {
-        $files = glob(rtrim($crashDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'crash-*.txt') ?: [];
-        if ($files === []) {
+        if (! $configuration->saveCrashes) {
             return null;
         }
 
-        usort($files, static fn (string $a, string $b): int => filemtime($b) <=> filemtime($a));
-
-        return $files[0];
+        return $this->library->writeCrash(
+            $configuration->crashDir ?? throw new FuzzException('crashDir missing.'),
+            $input,
+        );
     }
 
-    private function extractCrashMessage(string $printed): ?string
+    private function fuzzerConfig(Fuzzer $fuzzer): Config
     {
-        $printed = trim($printed);
-        if ($printed === '') {
-            return null;
-        }
-
-        $lines = preg_split('/\R/', $printed) ?: [];
-        // php-fuzzer prints "CRASH in path!" then the exception string.
-        $buffer = [];
-        $capture = false;
-        foreach ($lines as $line) {
-            if (str_starts_with($line, 'CRASH') || str_starts_with($line, 'CORPUS CRASH')) {
-                $capture = true;
-
-                continue;
-            }
-
-            if ($capture) {
-                $buffer[] = $line;
-            }
-        }
-
-        $message = trim(implode(PHP_EOL, $buffer));
-
-        return $message !== '' ? $message : $printed;
+        /** @var Config */
+        return $this->property($fuzzer, 'config');
     }
 
-    private function emit(FuzzResult $result): void
+    private function invoke(Fuzzer $fuzzer, string $method): void
     {
-        echo json_encode($result->toArray(), JSON_THROW_ON_ERROR), PHP_EOL;
+        (new ReflectionMethod($fuzzer, $method))->invoke($fuzzer);
     }
 
-    /**
-     * @param  list<mixed>  $args
-     */
-    private function invoke(Fuzzer $object, string $method, array $args = []): mixed
+    private function property(Fuzzer $fuzzer, string $name): mixed
     {
-        $methodRef = new ReflectionMethod($object, $method);
-
-        return $methodRef->invokeArgs($object, $args);
+        return (new ReflectionProperty($fuzzer, $name))->getValue($fuzzer);
     }
 
-    /**
-     * @param  ReflectionClass<Fuzzer>  $ref
-     */
-    private function property(ReflectionClass $ref, Fuzzer $object, string $name): mixed
+    private function setProperty(Fuzzer $fuzzer, string $name, mixed $value): void
     {
-        return $ref->getProperty($name)->getValue($object);
-    }
-
-    /**
-     * @param  ReflectionClass<Fuzzer>  $ref
-     */
-    private function setProperty(ReflectionClass $ref, Fuzzer $object, string $name, mixed $value): void
-    {
-        $ref->getProperty($name)->setValue($object, $value);
+        (new ReflectionProperty($fuzzer, $name))->setValue($fuzzer, $value);
     }
 }
