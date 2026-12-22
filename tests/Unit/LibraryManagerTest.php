@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Fuzz\Library\LibraryManager;
 
 it('writes crash seeds with crash- prefix', function (): void {
-    $dir = sys_get_temp_dir().'/fuzz-lib-'.bin2hex(random_bytes(4));
+    $dir = fuzzScratchPath('fuzz-lib');
     $manager = new LibraryManager;
 
     $path = $manager->writeCrash($dir, '{"broken":true}');
@@ -15,8 +15,8 @@ it('writes crash seeds with crash- prefix', function (): void {
 });
 
 it('materializes inline and file seeds into the library', function (): void {
-    $dir = sys_get_temp_dir().'/fuzz-seeds-'.bin2hex(random_bytes(4));
-    $file = sys_get_temp_dir().'/seed-file-'.bin2hex(random_bytes(4)).'.txt';
+    $dir = fuzzScratchPath('fuzz-seeds');
+    $file = fuzzScratchPath('seed-file').'.txt';
     file_put_contents($file, 'from-file');
 
     $manager = new LibraryManager;
@@ -28,7 +28,7 @@ it('materializes inline and file seeds into the library', function (): void {
 });
 
 it('materializes dictionary file paths alongside inline keywords', function (): void {
-    $jobDir = sys_get_temp_dir().'/fuzz-dict-job-'.bin2hex(random_bytes(4));
+    $jobDir = fuzzScratchPath('fuzz-dict-job');
     $dictFile = __DIR__.'/../Fixtures/dictionaries/json.dict';
 
     $manager = new LibraryManager;
@@ -41,7 +41,7 @@ it('materializes dictionary file paths alongside inline keywords', function (): 
 });
 
 it('creates missing directories when writing seeds', function (): void {
-    $dir = sys_get_temp_dir().'/fuzz-ensure-'.bin2hex(random_bytes(4)).'/nested';
+    $dir = fuzzScratchPath('fuzz-ensure').'/nested';
     $manager = new LibraryManager;
 
     $path = $manager->writeSeed($dir, 'nested-seed');

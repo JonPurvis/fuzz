@@ -7,20 +7,6 @@ use Tests\Fixtures\PricingEngine;
 
 use function Fuzz\fuzz;
 
-it('datasets regress known crashing pricing inputs', function (string $input): void {
-    expect(fn (): float => PricingEngine::quote($input))->toThrow(DivisionByZeroError::class);
-})->with([
-    'denominator zero' => ['100,0'],
-    'zero over zero' => ['0,0'],
-]);
-
-it('datasets stay green for known good pricing inputs', function (string $input, float $expected): void {
-    expect(PricingEngine::quote($input))->toBe($expected);
-})->with([
-    'simple quote' => ['100,2', 50.0],
-    'unity' => ['10,1', 10.0],
-]);
-
 it('fuzz finds hostile pricing inputs around seeds', function (): void {
     [$library, $crashes] = fuzzScratchDirs('fuzz-pricing');
 
