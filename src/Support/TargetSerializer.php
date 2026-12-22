@@ -11,20 +11,40 @@ use Laravel\SerializableClosure\Serializers\Native;
 use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use Pest\Contracts\HasPrintableTestCaseName;
 use ReflectionFunction;
+use ReflectionMethod;
 
 final class TargetSerializer
 {
+    /**
+     * Class methods are sent by name, so the worker runs them from their real file.
+     * php-fuzzer can only track coverage in files, not in a copy of the source.
+     */
     public function serialize(Closure $target): string
     {
-        return $this->serializeDetached($this->withoutBoundThis($this->detachFromTest($target)));
+        $method = $this->staticMethod($target);
+
+        return $method !== null
+            ? serialize($method)
+            : $this->serializeDetached($this->withoutBoundThis($this->detachFromTest($target)));
     }
 
     public function unserialize(string $payload): Closure
     {
-        $result = unserialize($payload);
+        $target = unserialize($payload);
 
-        if ($result instanceof UnsignedSerializableClosure) {
-            return $result->getClosure();
+        if ($target instanceof UnsignedSerializableClosure) {
+            return $target->getClosure();
+        }
+
+        if (is_array($target) && is_string($target['class'] ?? null) && is_string($target['method'] ?? null)) {
+            if (! method_exists($target['class'], $target['method'])) {
+                throw new FuzzException(
+                    "Unable to load the fuzz target {$target['class']}::{$target['method']}(). "
+                    .'The worker can only use classes that Composer can autoload.'
+                );
+            }
+
+            return (new ReflectionMethod($target['class'], $target['method']))->getClosure();
         }
 
         throw new FuzzException('Unable to unserialize fuzz target closure.');
@@ -45,6 +65,24 @@ final class TargetSerializer
         }
 
         return $this->unserialize($contents);
+    }
+
+    /**
+     * @return array{class: class-string, method: string}|null
+     */
+    private function staticMethod(Closure $target): ?array
+    {
+        $reflection = new ReflectionFunction($target);
+        $class = $reflection->getClosureCalledClass();
+
+        if (! $class instanceof \ReflectionClass
+            || $reflection->isAnonymous()
+            || $reflection->getClosureThis() !== null
+            || ! $class->hasMethod($reflection->getName())) {
+            return null;
+        }
+
+        return ['class' => $class->getName(), 'method' => $reflection->getName()];
     }
 
     /**
