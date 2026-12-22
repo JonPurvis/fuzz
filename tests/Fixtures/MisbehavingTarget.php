@@ -48,6 +48,16 @@ final class MisbehavingTarget
         throw new \Error("Unexpected byte \xFF.");
     }
 
+    public static function callsExit(): never
+    {
+        exit(0);
+    }
+
+    public static function throwsParseError(): void
+    {
+        eval('this is not PHP');
+    }
+
     public static function exhaustsMemory(): void
     {
         ini_set('memory_limit', '32M');

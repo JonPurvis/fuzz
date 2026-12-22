@@ -24,6 +24,8 @@ use ReflectionProperty;
  */
 final readonly class FuzzWorker
 {
+    private const string RESULT_FILE = 'result.json';
+
     private const int FATAL_ERRORS = E_ERROR | E_CORE_ERROR | E_COMPILE_ERROR;
 
     public function __construct(
@@ -37,7 +39,7 @@ final readonly class FuzzWorker
         $recorder = new TargetRecorder($configuration->allowedExceptions);
         $fuzzer = $this->createFuzzer($configuration, $jobDir);
 
-        $this->reportFatalErrors($fuzzer, $recorder, $configuration, $jobDir);
+        $this->reportEarlyShutdown($fuzzer, $recorder, $configuration, $jobDir);
 
         // Instrument before deserializing the target, so the classes it autoloads
         // are intercepted. Otherwise no coverage is collected.
@@ -100,23 +102,27 @@ final readonly class FuzzWorker
         return $fuzzer;
     }
 
-    private function reportFatalErrors(
+    private function reportEarlyShutdown(
         Fuzzer $fuzzer,
         TargetRecorder $recorder,
         FuzzConfiguration $configuration,
         string $jobDir,
     ): void {
         register_shutdown_function(function () use ($fuzzer, $recorder, $configuration, $jobDir): void {
-            $error = error_get_last();
-
-            if ($error === null || ($error['type'] & self::FATAL_ERRORS) === 0) {
+            if (is_file($jobDir.DIRECTORY_SEPARATOR.self::RESULT_FILE)) {
                 return;
             }
 
-            $recorder->recordFatalError(
-                "Fatal error: {$error['message']} in {$error['file']} on line {$error['line']}"
+            $error = error_get_last();
+
+            $recorder->recordShutdown(
+                $error !== null && ($error['type'] & self::FATAL_ERRORS) !== 0
+                    ? "Fatal error: {$error['message']} in {$error['file']} on line {$error['line']}"
+                    : 'The target ended the process, for example by calling exit().'
             );
 
+            // Also covers ParseErrors: they are already recorded, but php-fuzzer
+            // exits as soon as it sees one.
             if ($recorder->crashInput() !== null) {
                 // The target may have used up the limit, leaving no room to report it.
                 ini_set('memory_limit', '-1');
@@ -150,7 +156,7 @@ final readonly class FuzzWorker
                 message: 'CRASH',
             );
 
-        $path = $jobDir.DIRECTORY_SEPARATOR.'result.json';
+        $path = $jobDir.DIRECTORY_SEPARATOR.self::RESULT_FILE;
         $json = json_encode($result->toArray(), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
 
         if (file_put_contents($path, $json) === false) {

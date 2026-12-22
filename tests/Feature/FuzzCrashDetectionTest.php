@@ -80,6 +80,23 @@ it('reports fatal errors as crashes with their payload', function (): void {
         });
 });
 
+it('reports the input when the target ends the process', function (): void {
+    expect(fn (): FuzzResult => smallFuzz(MisbehavingTarget::callsExit(...))->run())
+        ->toThrow(function (FuzzCrashException $exception): void {
+            expect($exception->getMessage())->toContain('exit()')
+                ->toContain('Payload (3 bytes)')
+                ->toContain('Crash saved:');
+        });
+});
+
+it('reports the input when the target throws a ParseError', function (): void {
+    expect(fn (): FuzzResult => smallFuzz(MisbehavingTarget::throwsParseError(...))->run())
+        ->toThrow(function (FuzzCrashException $exception): void {
+            expect($exception->getMessage())->toContain('ParseError')
+                ->toContain('Payload (3 bytes)');
+        });
+});
+
 it('accepts inline dictionary words containing control characters', function (): void {
     expect(smallFuzz(SafeEcho::handle(...))->withDictionary(["\r\n", "\0", '"', '\\'])->run()->ok())->toBeTrue();
 });
