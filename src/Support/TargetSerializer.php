@@ -23,7 +23,7 @@ final class TargetSerializer
     {
         $result = unserialize($payload);
 
-        if ($result instanceof SerializableClosure || $result instanceof UnsignedSerializableClosure) {
+        if ($result instanceof UnsignedSerializableClosure) {
             return $result->getClosure();
         }
 
@@ -61,7 +61,9 @@ final class TargetSerializer
         );
 
         try {
-            return serialize(new SerializableClosure($target));
+            // The app under test may have set a signing key, which the worker doesn't have.
+            // Only this package reads the payload back, so it doesn't need a signature.
+            return serialize(SerializableClosure::unsigned($target));
         } finally {
             Native::$transformUseVariables = $previous;
         }

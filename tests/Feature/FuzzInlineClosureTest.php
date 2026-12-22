@@ -6,6 +6,7 @@ use Fuzz\Exceptions\FuzzCrashException;
 use Fuzz\Exceptions\FuzzException;
 use Fuzz\FuzzCall;
 use Fuzz\ValueObjects\FuzzResult;
+use Laravel\SerializableClosure\SerializableClosure;
 use Tests\Fixtures\Slugger;
 
 use function Fuzz\fuzz;
@@ -67,4 +68,20 @@ it('explains that a target cannot use $this', function (): void {
     });
 
     expect(fn (): FuzzResult => $call->run())->toThrow(FuzzException::class, 'must not use $this');
+});
+
+it('runs when the app signs serialized closures', function (): void {
+    $slug = fn (string $input): string => Slugger::make($input);
+
+    SerializableClosure::setSecretKey('app-key');
+
+    try {
+        $result = inlineFuzz(function (string $input) use ($slug): void {
+            $slug($input);
+        })->run();
+    } finally {
+        SerializableClosure::setSecretKey(null);
+    }
+
+    expect($result->ok())->toBeTrue();
 });
