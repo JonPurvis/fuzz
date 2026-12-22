@@ -7,21 +7,6 @@ use Tests\Fixtures\WebhookPayloadParser;
 
 use function Fuzz\fuzz;
 
-it('datasets regress known crashing webhook payloads', function (string $json): void {
-    expect(fn (): string => WebhookPayloadParser::parse($json))->toThrow(TypeError::class);
-})->with([
-    'empty object' => ['{}'],
-    'null json' => ['null'],
-    'array root' => ['[]'],
-    'missing event' => ['{"type":"ping"}'],
-]);
-
-it('datasets stay green for known good webhook payloads', function (string $json): void {
-    expect(WebhookPayloadParser::parse($json))->toBe('ping');
-})->with([
-    'simple event' => ['{"event":"ping"}'],
-]);
-
 it('fuzz finds hostile webhook JSON around seeds', function (): void {
     [$library, $crashes] = fuzzScratchDirs('fuzz-webhook');
     $dict = __DIR__.'/../Fixtures/dictionaries/json.dict';

@@ -15,7 +15,7 @@ it('serializes and restores a simple closure', function (): void {
 });
 
 it('writes and reads a fromCallable target via a temp file', function (): void {
-    $path = sys_get_temp_dir().'/fuzz-target-'.bin2hex(random_bytes(4)).'.ser';
+    $path = fuzzScratchPath('fuzz-target').'.ser';
     $serializer = new TargetSerializer;
 
     $serializer->write($path, SafeEcho::handle(...));

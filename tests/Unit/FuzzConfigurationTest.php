@@ -42,7 +42,7 @@ it('resolves default library and crash dirs from description hash', function ():
 });
 
 it('materializes inline dictionary keywords', function (): void {
-    $dir = sys_get_temp_dir().'/fuzz-dict-'.bin2hex(random_bytes(4));
+    $dir = fuzzScratchPath('fuzz-dict');
     $manager = new LibraryManager;
     $paths = $manager->materializeDictionaries($dir, ['{', 'null']);
 
