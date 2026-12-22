@@ -25,6 +25,15 @@ Requires PHP 8.3+ and Pest 4 or 5:
 composer require jonpurvis/fuzz --dev
 ```
 
+Fuzz tests save the inputs they find in your project's `.pest` directory. Add these to your `.gitignore`:
+
+```gitignore
+/.pest/fuzz-library/
+/.pest/fuzz-crashes/
+```
+
+Upgrading from 1.x? See the [changelog](https://github.com/JonPurvis/fuzz/blob/main/CHANGELOG.md).
+
 ## Examples
 
 Let's say your app handles Stripe-style webhooks and trusts the decoded JSON a little too much:
@@ -137,6 +146,15 @@ What the chain is doing:
 
 Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you forgot. When fuzz finds a crash, paste that payload into a named dataset so it never slips back in.
 
+### When a fuzz test starts failing
+
+Inputs are random, so a fuzz test can pass today and fail tomorrow without any code changing. That isn't a flaky test: it found an input that was always broken. To deal with it:
+
+1. Keep the input. It's in the crash report, and in the file next to "Crash saved". Add it to a dataset, or copy the file into your tests and pass its path to `seed()`, so it's tried on every run.
+2. Fix the code, or if the target is right to reject the input, throw an exception instead of letting it fail with an `Error`.
+
+### Options
+
 | Method | Meaning |
 |--|--|
 | `runs(int)` | Max target executions (default 1000) |
@@ -154,6 +172,7 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 - **Library** - growing set of interesting inputs (kept because they found new code paths)
 - **Dictionary** - fragments the mutator may insert (`null`, `{`, `<script>`, …)
 - **Crash** - uncaught `Error` / fatal error / `exit()` / timeout / failed assertion or Pest expectation inside the target
+- **Features** - shown in crash reports: roughly, how many different paths through your code the fuzzer has reached. It's `0` if a seed crashed straight away, or if no coverage could be tracked
 
 ## Contributing
 
