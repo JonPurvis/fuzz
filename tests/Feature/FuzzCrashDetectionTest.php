@@ -108,6 +108,29 @@ it('stops a target that never finishes and reports the input', function (string 
         });
 })->with(['neverFinishes', 'neverFinishesAndIgnoresTimeouts']);
 
+it('does not treat deprecations as crashes', function (): void {
+    expect(smallFuzz(MisbehavingTarget::triggersDeprecation(...))->run()->ok())->toBeTrue();
+});
+
+it('treats warnings as crashes', function (): void {
+    expect(fn (): FuzzResult => smallFuzz(MisbehavingTarget::triggersWarning(...))->run())
+        ->toThrow(function (FuzzCrashException $exception): void {
+            expect($exception->getMessage())->toContain('Something is wrong.')
+                ->not->toContain('php-fuzzer');
+        });
+});
+
+it('leaves its own frames out of the stack trace', function (): void {
+    expect(fn (): FuzzResult => smallFuzz(MisbehavingTarget::crashesWithPreviousException(...))->run())
+        ->toThrow(function (FuzzCrashException $exception): void {
+            expect($exception->getMessage())->toContain('Outer.')
+                ->toContain('Always crashes.')
+                ->toContain('MisbehavingTarget::alwaysCrashes()')
+                ->not->toContain('TargetRecorder')
+                ->not->toContain('php-fuzzer');
+        });
+});
+
 it('accepts inline dictionary words containing control characters', function (): void {
     expect(smallFuzz(SafeEcho::handle(...))->withDictionary(["\r\n", "\0", '"', '\\'])->run()->ok())->toBeTrue();
 });

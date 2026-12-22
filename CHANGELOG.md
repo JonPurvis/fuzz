@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Fatal errors, `exit()` and `ParseError`s in the target are reported as crashes, with the input that caused them.
 - Inline dictionary words may contain newlines and other control characters.
 - Temporary job directories are always removed.
+- Deprecations in the target or its dependencies are no longer reported as crashes.
+- Crash reports point at the code that caused a warning, and stack traces leave out the fuzzer's own code.
 
 ### Removed
 

@@ -110,7 +110,7 @@ final class TargetRecorder
     private function recordCrash(string $message): void
     {
         $this->crashInput = $this->activeInput;
-        $this->crashMessage = $message;
+        $this->crashMessage = $this->withoutOwnFrames($message);
     }
 
     private function isFailedAssertion(Throwable $throwable): bool
@@ -129,5 +129,17 @@ final class TargetRecorder
         }
 
         return false;
+    }
+
+    /**
+     * Everything below this class in a stack trace is the fuzzer, not the target.
+     */
+    private function withoutOwnFrames(string $message): string
+    {
+        return preg_replace(
+            '/\R#\d+ '.preg_quote(__FILE__, '/').'\(.*?\R#\d+ \{main\}/s',
+            '',
+            $message,
+        ) ?? $message;
     }
 }

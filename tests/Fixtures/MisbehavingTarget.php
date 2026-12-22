@@ -38,6 +38,27 @@ final class MisbehavingTarget
         Assert::markTestSkipped('Not interested in this input.');
     }
 
+    public static function triggersDeprecation(): void
+    {
+        // Frameworks often turn full error reporting back on when they boot.
+        error_reporting(E_ALL);
+        trigger_error('Old API.', E_USER_DEPRECATED);
+    }
+
+    public static function triggersWarning(): void
+    {
+        trigger_error('Something is wrong.', E_USER_WARNING);
+    }
+
+    public static function crashesWithPreviousException(): never
+    {
+        try {
+            self::alwaysCrashes();
+        } catch (\Error $error) {
+            throw new \Error('Outer.', 0, $error);
+        }
+    }
+
     public static function printsCrash(): void
     {
         echo "CRASH in progress!\n";
