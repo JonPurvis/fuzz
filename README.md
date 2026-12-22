@@ -128,16 +128,16 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 | `timeout(int)` | Per-input seconds (`pcntl`) |
 | `withDictionary(array)` | `.dict` paths and/or keyword strings |
 | `seed(array)` | Starting example inputs (strings or files) |
-| `libraryDir(string)` | Where interesting inputs are kept (default `.pest/fuzz-library/{hash}`) |
-| `crashDir(string)` | Where crashes are saved (default `.pest/fuzz-crashes/{hash}`) |
+| `libraryDir(string)` | Where interesting inputs are kept (default `.pest/fuzz-library/{hash}`, unique to each test) |
+| `crashDir(string)` | Where crashes are saved (default `.pest/fuzz-crashes/{hash}`, unique to each test) |
 | `saveCrashes(bool)` | Persist crashing inputs to `crashDir` as `crash-*.txt` (default `true`; does not suppress the failure) |
 | `allow(array)` | Domain exception classes to ignore |
-| `run()` | Execute in an isolated worker |
+| `run(?string)` | Execute in an isolated worker. `{hash}` comes from the test's file and name; pass a name to use that instead, so the directories survive renaming the test |
 
 - **Seed** - starting example you provide
 - **Library** - growing set of interesting inputs (kept because they found new code paths)
 - **Dictionary** - fragments the mutator may insert (`null`, `{`, `<script>`, …)
-- **Crash** - uncaught `Error` / timeout / failed Pest expectation inside the target
+- **Crash** - uncaught `Error` / fatal error / timeout / failed assertion or Pest expectation inside the target
 
 ## Contributing
 

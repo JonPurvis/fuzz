@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Fuzz\Library;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 
 final class LibraryManager
 {
@@ -85,7 +89,7 @@ final class LibraryManager
 
         if ($inline !== []) {
             $lines = array_map(
-                static fn (string $word): string => '"'.addcslashes($word, "\\\"\n\r").'"',
+                fn (string $word): string => '"'.$this->escapeDictionaryWord($word).'"',
                 $inline,
             );
             $path = rtrim($jobDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'inline.dict';
@@ -97,5 +101,40 @@ final class LibraryManager
         }
 
         return $paths;
+    }
+
+    public function deleteDirectory(string $path): void
+    {
+        if (! is_dir($path)) {
+            return;
+        }
+
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        /** @var SplFileInfo $file */
+        foreach ($files as $file) {
+            if ($file->isDir() && ! $file->isLink()) {
+                @rmdir($file->getPathname());
+            } else {
+                @unlink($file->getPathname());
+            }
+        }
+
+        @rmdir($path);
+    }
+
+    /**
+     * php-fuzzer's dictionary format has no \n or \r, only \", \\ and \xNN.
+     */
+    private function escapeDictionaryWord(string $word): string
+    {
+        return (string) preg_replace_callback(
+            '/[^\x20-\x7E]|["\\\\]/',
+            static fn (array $match): string => sprintf('\x%02X', ord($match[0])),
+            $word,
+        );
     }
 }

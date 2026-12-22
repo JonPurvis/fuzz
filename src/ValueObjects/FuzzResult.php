@@ -33,7 +33,6 @@ final readonly class FuzzResult
     public function toArray(): array
     {
         return [
-            'type' => 'result',
             'crashed' => $this->crashed,
             'runs' => $this->runs,
             'features' => $this->features,
@@ -51,7 +50,7 @@ final readonly class FuzzResult
     public static function fromArray(array $data): self
     {
         $payload = null;
-        if (isset($data['payload']) && is_string($data['payload']) && $data['payload'] !== '') {
+        if (isset($data['payload']) && is_string($data['payload'])) {
             $decoded = base64_decode($data['payload'], true);
             $payload = $decoded === false ? null : $decoded;
         }

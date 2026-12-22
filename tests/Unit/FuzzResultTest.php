@@ -58,7 +58,6 @@ it('success factory builds a non-crash message', function (): void {
 
 it('fromArray tolerates missing optional fields', function (): void {
     $result = FuzzResult::fromArray([
-        'type' => 'result',
         'crashed' => false,
     ]);
 

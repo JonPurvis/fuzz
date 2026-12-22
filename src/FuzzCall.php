@@ -9,6 +9,7 @@ use Fuzz\Runners\ProcessRunner;
 use Fuzz\ValueObjects\FuzzConfiguration;
 use Fuzz\ValueObjects\FuzzResult;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\TestCase;
 
 final class FuzzCall
 {
@@ -98,18 +99,22 @@ final class FuzzCall
         return $this->configuration;
     }
 
+    /**
+     * The description names the default library and crash directories. Without
+     * one, they are named after the test file and name.
+     */
     public function run(?string $description = null): FuzzResult
     {
+        $description ??= $this->configuration->description ?? $this->currentTest();
+
         if ($description !== null) {
             $this->configuration = $this->configuration->withDescription($description);
         }
 
         $result = (new ProcessRunner)->run($this->target, $this->configuration);
 
-        Assert::assertTrue(
-            $result->ok(),
-            $result->message !== '' ? $result->message : 'Fuzz completed without crashes.',
-        );
+        // Crashes have already thrown; these make a clean run count as an assertion.
+        Assert::assertTrue($result->ok(), $result->message);
         Assert::assertGreaterThan(
             0,
             $result->runs,
@@ -117,5 +122,22 @@ final class FuzzCall
         );
 
         return $result;
+    }
+
+    /**
+     * Pest derives a test's class name from its file path, so the class and test
+     * name identify it uniquely, and identically on every machine.
+     */
+    private function currentTest(): ?string
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+            $object = $frame['object'] ?? null;
+
+            if ($object instanceof TestCase) {
+                return $object::class.'::'.$object->nameWithDataSet();
+            }
+        }
+
+        return null;
     }
 }

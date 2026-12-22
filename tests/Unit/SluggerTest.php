@@ -7,7 +7,7 @@ use Tests\Fixtures\Slugger;
 use function Fuzz\fuzz;
 
 $target = static function (string $input): void {
-    Slugger::make($input);
+    expect(Slugger::make($input))->not->toContain(' ');
 };
 
 test('slugger must not contain spaces', function () use ($target): void {

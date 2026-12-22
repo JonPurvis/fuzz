@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Fixtures;
+
+use PHPUnit\Framework\Assert;
+
+/**
+ * Targets that crash, or appear to crash, in ways that are awkward to detect.
+ */
+final class MisbehavingTarget
+{
+    public static function alwaysCrashes(): never
+    {
+        throw new \Error('Always crashes.');
+    }
+
+    public static function crashesOnEmptyInput(string $input): void
+    {
+        if ($input === '') {
+            throw new \Error('Empty input.');
+        }
+    }
+
+    public static function failsAssertion(): never
+    {
+        Assert::fail('Invariant broken.');
+    }
+
+    public static function passesNegatedExpectation(string $input): void
+    {
+        expect($input)->not->toContain('a string longer than any input');
+    }
+
+    public static function skipsInput(): never
+    {
+        Assert::markTestSkipped('Not interested in this input.');
+    }
+
+    public static function printsCrash(): void
+    {
+        echo "CRASH in progress!\n";
+    }
+
+    public static function throwsBinaryMessage(): never
+    {
+        throw new \Error("Unexpected byte \xFF.");
+    }
+
+    public static function exhaustsMemory(): void
+    {
+        ini_set('memory_limit', '32M');
+        str_repeat('a', 64 * 1024 * 1024);
+    }
+}

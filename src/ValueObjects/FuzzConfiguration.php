@@ -7,7 +7,7 @@ namespace Fuzz\ValueObjects;
 /**
  * @phpstan-type AllowedExceptionList list<class-string<\Throwable>>
  */
-final class FuzzConfiguration
+final readonly class FuzzConfiguration
 {
     public const int DEFAULT_RUNS = 1000;
 
@@ -30,31 +30,22 @@ final class FuzzConfiguration
         public ?string $crashDir = null,
         public bool $saveCrashes = true,
         public array $allowedExceptions = [\Exception::class],
-        public string $description = 'fuzz',
+        public ?string $description = null,
     ) {}
 
     public function withRuns(int $runs): self
     {
-        $clone = clone $this;
-        $clone->runs = $runs;
-
-        return $clone;
+        return $this->with(['runs' => $runs]);
     }
 
     public function withMaxLen(int $maxLen): self
     {
-        $clone = clone $this;
-        $clone->maxLen = $maxLen;
-
-        return $clone;
+        return $this->with(['maxLen' => $maxLen]);
     }
 
     public function withTimeout(int $timeout): self
     {
-        $clone = clone $this;
-        $clone->timeout = $timeout;
-
-        return $clone;
+        return $this->with(['timeout' => $timeout]);
     }
 
     /**
@@ -62,10 +53,7 @@ final class FuzzConfiguration
      */
     public function withDictionary(array $dictionary): self
     {
-        $clone = clone $this;
-        $clone->dictionary = $dictionary;
-
-        return $clone;
+        return $this->with(['dictionary' => $dictionary]);
     }
 
     /**
@@ -73,34 +61,22 @@ final class FuzzConfiguration
      */
     public function withSeeds(array $seeds): self
     {
-        $clone = clone $this;
-        $clone->seeds = $seeds;
-
-        return $clone;
+        return $this->with(['seeds' => $seeds]);
     }
 
     public function withLibraryDir(string $libraryDir): self
     {
-        $clone = clone $this;
-        $clone->libraryDir = $libraryDir;
-
-        return $clone;
+        return $this->with(['libraryDir' => $libraryDir]);
     }
 
     public function withCrashDir(string $crashDir): self
     {
-        $clone = clone $this;
-        $clone->crashDir = $crashDir;
-
-        return $clone;
+        return $this->with(['crashDir' => $crashDir]);
     }
 
     public function withSaveCrashes(bool $saveCrashes): self
     {
-        $clone = clone $this;
-        $clone->saveCrashes = $saveCrashes;
-
-        return $clone;
+        return $this->with(['saveCrashes' => $saveCrashes]);
     }
 
     /**
@@ -108,45 +84,27 @@ final class FuzzConfiguration
      */
     public function withAllowedExceptions(array $allowedExceptions): self
     {
-        $clone = clone $this;
-        $clone->allowedExceptions = $allowedExceptions;
-
-        return $clone;
+        return $this->with(['allowedExceptions' => $allowedExceptions]);
     }
 
     public function withDescription(string $description): self
     {
-        $clone = clone $this;
-        $clone->description = $description;
-
-        return $clone;
+        return $this->with(['description' => $description]);
     }
 
     public function testHash(): string
     {
-        return substr(hash('sha256', $this->description), 0, 12);
+        return substr(hash('sha256', $this->description ?? 'fuzz'), 0, 12);
     }
 
     public function resolvedLibraryDir(string $basePath): string
     {
-        if ($this->libraryDir !== null) {
-            return $this->isAbsolutePath($this->libraryDir)
-                ? $this->libraryDir
-                : $basePath.DIRECTORY_SEPARATOR.$this->libraryDir;
-        }
-
-        return $basePath.DIRECTORY_SEPARATOR.'.pest'.DIRECTORY_SEPARATOR.'fuzz-library'.DIRECTORY_SEPARATOR.$this->testHash();
+        return $this->resolveDir($basePath, $this->libraryDir, 'fuzz-library');
     }
 
     public function resolvedCrashDir(string $basePath): string
     {
-        if ($this->crashDir !== null) {
-            return $this->isAbsolutePath($this->crashDir)
-                ? $this->crashDir
-                : $basePath.DIRECTORY_SEPARATOR.$this->crashDir;
-        }
-
-        return $basePath.DIRECTORY_SEPARATOR.'.pest'.DIRECTORY_SEPARATOR.'fuzz-crashes'.DIRECTORY_SEPARATOR.$this->testHash();
+        return $this->resolveDir($basePath, $this->crashDir, 'fuzz-crashes');
     }
 
     /**
@@ -178,36 +136,42 @@ final class FuzzConfiguration
             ? $data['allowedExceptions']
             : [\Exception::class];
 
-        $dictionary = [];
-        if (isset($data['dictionary']) && is_array($data['dictionary'])) {
-            foreach ($data['dictionary'] as $entry) {
-                if (is_string($entry)) {
-                    $dictionary[] = $entry;
-                }
-            }
-        }
-
-        $seeds = [];
-        if (isset($data['seeds']) && is_array($data['seeds'])) {
-            foreach ($data['seeds'] as $entry) {
-                if (is_string($entry)) {
-                    $seeds[] = $entry;
-                }
-            }
-        }
-
         return new self(
             runs: is_int($data['runs'] ?? null) ? $data['runs'] : self::DEFAULT_RUNS,
             maxLen: is_int($data['maxLen'] ?? null) ? $data['maxLen'] : self::DEFAULT_MAX_LEN,
             timeout: is_int($data['timeout'] ?? null) ? $data['timeout'] : self::DEFAULT_TIMEOUT,
-            dictionary: $dictionary,
-            seeds: $seeds,
-            libraryDir: isset($data['libraryDir']) && is_string($data['libraryDir']) ? $data['libraryDir'] : null,
-            crashDir: isset($data['crashDir']) && is_string($data['crashDir']) ? $data['crashDir'] : null,
+            dictionary: self::strings($data['dictionary'] ?? null),
+            seeds: self::strings($data['seeds'] ?? null),
+            libraryDir: is_string($data['libraryDir'] ?? null) ? $data['libraryDir'] : null,
+            crashDir: is_string($data['crashDir'] ?? null) ? $data['crashDir'] : null,
             saveCrashes: is_bool($data['saveCrashes'] ?? null) ? $data['saveCrashes'] : true,
             allowedExceptions: $allowed,
-            description: isset($data['description']) && is_string($data['description']) ? $data['description'] : 'fuzz',
+            description: is_string($data['description'] ?? null) ? $data['description'] : null,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function with(array $changes): self
+    {
+        // The with*() methods above guarantee the types.
+        return new self(...[...$this->toArray(), ...$changes]); // @phpstan-ignore argument.type
+    }
+
+    private function resolveDir(string $basePath, ?string $dir, string $default): string
+    {
+        $dir ??= implode(DIRECTORY_SEPARATOR, ['.pest', $default, $this->testHash()]);
+
+        return $this->isAbsolutePath($dir) ? $dir : $basePath.DIRECTORY_SEPARATOR.$dir;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function strings(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_string(...))) : [];
     }
 
     private function isAbsolutePath(string $path): bool

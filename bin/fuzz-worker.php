@@ -3,11 +3,10 @@
 
 declare(strict_types=1);
 
-use Fuzz\Exceptions\FuzzException;
 use Fuzz\Worker\FuzzWorker;
 
 $autoloadCandidates = [
-    dirname(__DIR__).'/vendor/autoload.php',
+    __DIR__.'/../vendor/autoload.php',
     dirname(__DIR__, 3).'/autoload.php',
     dirname(__DIR__, 4).'/autoload.php',
 ];
@@ -34,22 +33,8 @@ if ($jobDir === null || ! is_dir($jobDir)) {
 }
 
 try {
-    exit((new FuzzWorker)->run($jobDir));
+    (new FuzzWorker)->run($jobDir);
 } catch (Throwable $throwable) {
     fwrite(STDERR, $throwable->getMessage().PHP_EOL.$throwable->getTraceAsString().PHP_EOL);
-
-    $payload = [
-        'type' => 'result',
-        'crashed' => false,
-        'runs' => 0,
-        'features' => 0,
-        'librarySize' => 0,
-        'payload' => null,
-        'exception' => $throwable->getMessage(),
-        'crashPath' => null,
-        'message' => 'worker-error',
-    ];
-    echo json_encode($payload, JSON_THROW_ON_ERROR), PHP_EOL;
-
-    exit($throwable instanceof FuzzException ? 2 : 2);
+    exit(2);
 }

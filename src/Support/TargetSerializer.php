@@ -57,12 +57,6 @@ final class TargetSerializer
             return $target;
         }
 
-        $unbound = @$target->bindTo(null, 'static');
-
-        if ($unbound instanceof Closure) {
-            return $unbound;
-        }
-
         $unbound = @$target->bindTo(null);
 
         if ($unbound instanceof Closure) {
