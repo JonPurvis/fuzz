@@ -133,7 +133,7 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 |--|--|
 | `runs(int)` | Max target executions (default 1000) |
 | `maxLen(int)` | Max input byte length |
-| `timeout(int)` | Max seconds per input (default 3). Needs the `pcntl` extension, which Windows doesn't have: without it there is no time limit, so a target that never finishes hangs the test |
+| `timeout(int)` | Max seconds per input (default 3, `0` for no limit). Without the `pcntl` extension, as on Windows, it takes 2 seconds longer to act |
 | `withDictionary(array)` | `.dict` paths and/or keyword strings |
 | `seed(array)` | Starting example inputs (strings or files) |
 | `libraryDir(string)` | Where interesting inputs are kept (default `.pest/fuzz-library/{hash}`, unique to each test) |

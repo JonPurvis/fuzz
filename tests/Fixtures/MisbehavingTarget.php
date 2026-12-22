@@ -48,6 +48,24 @@ final class MisbehavingTarget
         throw new \Error("Unexpected byte \xFF.");
     }
 
+    public static function neverFinishes(): never
+    {
+        while (true) {
+            usleep(10_000);
+        }
+    }
+
+    public static function neverFinishesAndIgnoresTimeouts(): never
+    {
+        while (true) {
+            try {
+                self::neverFinishes();
+            } catch (\Throwable) {
+                // Swallow the timeout and carry on.
+            }
+        }
+    }
+
     public static function callsExit(): never
     {
         exit(0);

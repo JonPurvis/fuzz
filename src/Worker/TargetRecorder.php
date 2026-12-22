@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fuzz\Worker;
 
 use Closure;
+use Fuzz\Support\ActiveInput;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\IncompleteTest;
 use PHPUnit\Framework\SkippedTest;
@@ -27,7 +28,10 @@ final class TargetRecorder
     /**
      * @param  list<class-string<Throwable>>  $allowedExceptions
      */
-    public function __construct(private readonly array $allowedExceptions) {}
+    public function __construct(
+        private readonly array $allowedExceptions,
+        private readonly ActiveInput $progress,
+    ) {}
 
     public function wrap(Closure $target): Closure
     {
@@ -35,6 +39,7 @@ final class TargetRecorder
             $this->activeInput = $input;
 
             try {
+                $this->progress->write($input);
                 $target($input);
             } catch (Throwable $throwable) {
                 $thrown = $this->isFailedAssertion($throwable)

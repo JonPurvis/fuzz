@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- `timeout()` works without the `pcntl` extension, and stops targets that catch the timeout error.
 - Closures written inside a test can be used as targets.
 - Crash files from earlier runs no longer fail later runs.
 - Failed assertions such as `Assert::fail()` inside a target are reported as crashes.

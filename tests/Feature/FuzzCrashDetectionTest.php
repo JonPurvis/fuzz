@@ -97,6 +97,17 @@ it('reports the input when the target throws a ParseError', function (): void {
         });
 });
 
+it('stops a target that never finishes and reports the input', function (string $method): void {
+    $target = Closure::fromCallable([MisbehavingTarget::class, $method]);
+
+    expect(fn (): FuzzResult => smallFuzz($target)->timeout(1)->run())
+        ->toThrow(function (FuzzCrashException $exception): void {
+            expect($exception->getMessage())->toContain('Timeout of 1 seconds exceeded')
+                ->toContain('Payload (3 bytes)')
+                ->toContain('Crash saved:');
+        });
+})->with(['neverFinishes', 'neverFinishesAndIgnoresTimeouts']);
+
 it('accepts inline dictionary words containing control characters', function (): void {
     expect(smallFuzz(SafeEcho::handle(...))->withDictionary(["\r\n", "\0", '"', '\\'])->run()->ok())->toBeTrue();
 });
