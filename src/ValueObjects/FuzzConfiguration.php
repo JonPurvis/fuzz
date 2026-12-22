@@ -15,6 +15,9 @@ final readonly class FuzzConfiguration
 
     public const int DEFAULT_TIMEOUT = 3;
 
+    /** @var AllowedExceptionList */
+    public const array DEFAULT_ALLOWED_EXCEPTIONS = [\Exception::class];
+
     /**
      * @param  list<string>  $dictionary
      * @param  list<string>  $seeds
@@ -29,7 +32,7 @@ final readonly class FuzzConfiguration
         public ?string $libraryDir = null,
         public ?string $crashDir = null,
         public bool $saveCrashes = true,
-        public array $allowedExceptions = [\Exception::class],
+        public array $allowedExceptions = self::DEFAULT_ALLOWED_EXCEPTIONS,
         public ?string $description = null,
     ) {}
 
@@ -134,7 +137,7 @@ final readonly class FuzzConfiguration
         /** @var AllowedExceptionList $allowed */
         $allowed = is_array($data['allowedExceptions'] ?? null)
             ? $data['allowedExceptions']
-            : [\Exception::class];
+            : self::DEFAULT_ALLOWED_EXCEPTIONS;
 
         return new self(
             runs: is_int($data['runs'] ?? null) ? $data['runs'] : self::DEFAULT_RUNS,
