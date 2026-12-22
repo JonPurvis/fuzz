@@ -85,7 +85,15 @@ test('webhook parser never fatals on hostile JSON', function (): void {
 });
 ```
 
-Prefer **static** callables (or `Closure::fromCallable`) so the isolated worker does not need Pest's generated test class.
+The target can be a class method, as above, or a closure written inside the test:
+
+```php
+fuzz(function (string $json): void {
+    expect(PayloadParser::eventName($json))->not->toBeEmpty();
+})->run();
+```
+
+The target runs in a separate process, so it can't use `$this`. Start the closure on a different line from the test's own closure, otherwise the wrong one may be picked up.
 
 Unlike a dataset, this does **not** check a fixed list of JSON strings. It **searches**:
 

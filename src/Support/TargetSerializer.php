@@ -7,14 +7,16 @@ namespace Fuzz\Support;
 use Closure;
 use Fuzz\Exceptions\FuzzException;
 use Laravel\SerializableClosure\SerializableClosure;
+use Laravel\SerializableClosure\Serializers\Native;
 use Laravel\SerializableClosure\UnsignedSerializableClosure;
+use Pest\Contracts\HasPrintableTestCaseName;
 use ReflectionFunction;
 
 final class TargetSerializer
 {
     public function serialize(Closure $target): string
     {
-        return serialize(new SerializableClosure($this->withoutBoundThis($target)));
+        return $this->serializeDetached($this->withoutBoundThis($this->detachFromTest($target)));
     }
 
     public function unserialize(string $payload): Closure
@@ -46,26 +48,67 @@ final class TargetSerializer
     }
 
     /**
-     * Pest binds closures to the generated test case class. That binding cannot be
-     * restored inside the isolated worker, so strip $this before serializing.
+     * Serializes with every closure that the target captures detached from the test
+     * too. The library only offers a global hook for this, so put it back afterwards.
      */
-    private function withoutBoundThis(Closure $target): Closure
+    private function serializeDetached(Closure $target): string
     {
-        $reflection = new ReflectionFunction($target);
+        $previous = Native::$transformUseVariables;
 
-        if ($reflection->getClosureThis() === null) {
-            return $target;
+        Native::$transformUseVariables = fn (array $variables): array => array_map(
+            fn (mixed $value): mixed => $value instanceof Closure ? $this->detachFromTest($value) : $value,
+            $previous instanceof Closure ? (array) $previous($variables) : $variables,
+        );
+
+        try {
+            return serialize(new SerializableClosure($target));
+        } finally {
+            Native::$transformUseVariables = $previous;
+        }
+    }
+
+    /**
+     * Closures written inside a Pest test are scoped to a test case class that Pest
+     * generates at runtime, which does not exist in the isolated worker.
+     */
+    private function detachFromTest(Closure $closure): Closure
+    {
+        $scope = (new ReflectionFunction($closure))->getClosureScopeClass();
+
+        if ($scope?->implementsInterface(HasPrintableTestCaseName::class) !== true) {
+            return $closure;
         }
 
-        $unbound = @$target->bindTo(null);
+        return $this->rebind(static fn (): ?Closure => $closure->bindTo(null, null));
+    }
 
-        if ($unbound instanceof Closure) {
-            return $unbound;
+    private function withoutBoundThis(Closure $closure): Closure
+    {
+        if ((new ReflectionFunction($closure))->getClosureThis() === null) {
+            return $closure;
         }
 
-        throw new FuzzException(
-            'Fuzz targets must not be bound to $this. Use a static function (string $input): void { ... } '
-            ."or Closure::fromCallable([SomeClass::class, 'method'])."
+        return $this->rebind(static fn (): ?Closure => $closure->bindTo(null));
+    }
+
+    /**
+     * PHP refuses to unbind a closure that uses $this: it warns and returns null.
+     *
+     * @param  Closure(): ?Closure  $bind
+     */
+    private function rebind(Closure $bind): Closure
+    {
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            $closure = $bind();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $closure ?? throw new FuzzException(
+            'Fuzz targets must not use $this. Use a function (string $input): void { ... } '
+            ."that does not need the test case, or Closure::fromCallable([SomeClass::class, 'method'])."
         );
     }
 }
