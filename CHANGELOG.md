@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Targets work when the app under test has set a signing key for `laravel/serializable-closure`.
 - `timeout()` works without the `pcntl` extension, and stops targets that catch the timeout error.
 - Closures written inside a test can be used as targets.
 - Crash files from earlier runs no longer fail later runs.
