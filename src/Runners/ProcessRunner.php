@@ -8,6 +8,7 @@ use Closure;
 use Fuzz\Exceptions\FuzzCrashException;
 use Fuzz\Exceptions\FuzzException;
 use Fuzz\Library\LibraryManager;
+use Fuzz\Support\ActiveInput;
 use Fuzz\Support\HexDumper;
 use Fuzz\Support\TargetSerializer;
 use Fuzz\ValueObjects\FuzzConfiguration;
@@ -17,6 +18,13 @@ use Symfony\Component\Process\Process;
 
 final readonly class ProcessRunner
 {
+    private const int POLL_MICROSECONDS = 5_000;
+
+    /**
+     * Gives php-fuzzer's own timeout, which knows more about the crash, time to act first.
+     */
+    private const int GRACE_SECONDS = 2;
+
     public function __construct(
         private TargetSerializer $serializer = new TargetSerializer,
         private LibraryManager $library = new LibraryManager,
@@ -30,7 +38,7 @@ final readonly class ProcessRunner
 
         try {
             $this->prepareJob($jobDir, $basePath, $target, $configuration);
-            $result = $this->runWorker($jobDir, $basePath);
+            $result = $this->runWorker($jobDir, $basePath, $configuration);
         } finally {
             $this->library->deleteDirectory($jobDir);
         }
@@ -79,17 +87,22 @@ final readonly class ProcessRunner
         Registry::saveTo($jobDir.DIRECTORY_SEPARATOR.'phpunit.ser');
     }
 
-    private function runWorker(string $jobDir, string $basePath): FuzzResult
+    private function runWorker(string $jobDir, string $basePath, FuzzConfiguration $configuration): FuzzResult
     {
         $worker = implode(DIRECTORY_SEPARATOR, [dirname(__DIR__, 2), 'bin', 'fuzz-worker.php']);
 
         $process = new Process([PHP_BINARY, $worker, $jobDir], $basePath, timeout: null);
-        $process->run();
+        $process->start();
+        $hungInput = $this->waitForWorker($process, $jobDir, $configuration->timeout);
 
         // The worker always writes a result unless it failed, whatever its exit code:
         // a fatal error in the target still produces a crash result.
         $resultPath = $jobDir.DIRECTORY_SEPARATOR.'result.json';
         $contents = is_file($resultPath) ? file_get_contents($resultPath) : false;
+
+        if ($contents === false && $hungInput !== null) {
+            return $this->timeoutResult($hungInput, $basePath, $configuration);
+        }
 
         if ($contents === false) {
             throw new FuzzException(
@@ -102,6 +115,59 @@ final readonly class ProcessRunner
         $data = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
 
         return FuzzResult::fromArray($data);
+    }
+
+    /**
+     * php-fuzzer enforces the timeout itself when it can, but that needs pcntl and
+     * a target that lets the timeout error through. This catches everything else.
+     *
+     * @return array{runs: int, input: string}|null the input that hung, if any
+     */
+    private function waitForWorker(Process $process, string $jobDir, int $timeout): ?array
+    {
+        $active = null;
+        $activeSince = microtime(true);
+
+        while ($process->isRunning()) {
+            usleep(self::POLL_MICROSECONDS);
+
+            $current = ActiveInput::read($jobDir);
+
+            if ($current !== $active) {
+                $active = $current;
+                $activeSince = microtime(true);
+
+                continue;
+            }
+
+            // As in php-fuzzer, a timeout of 0 means no limit.
+            if ($active !== null && $timeout > 0 && microtime(true) - $activeSince > $timeout + self::GRACE_SECONDS) {
+                $process->stop(0);
+
+                return $active;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array{runs: int, input: string}  $hung
+     */
+    private function timeoutResult(array $hung, string $basePath, FuzzConfiguration $configuration): FuzzResult
+    {
+        return new FuzzResult(
+            crashed: true,
+            runs: $hung['runs'],
+            features: 0,
+            librarySize: 0,
+            payload: $hung['input'],
+            exception: "Timeout of {$configuration->timeout} seconds exceeded. The worker did not respond, so it was stopped.",
+            crashPath: $configuration->saveCrashes
+                ? $this->library->writeCrash($configuration->resolvedCrashDir($basePath), $hung['input'])
+                : null,
+            message: 'CRASH',
+        );
     }
 
     private function formatCrashMessage(FuzzResult $result): string

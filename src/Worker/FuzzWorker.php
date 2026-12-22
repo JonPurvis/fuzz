@@ -6,6 +6,7 @@ namespace Fuzz\Worker;
 
 use Fuzz\Exceptions\FuzzException;
 use Fuzz\Library\LibraryManager;
+use Fuzz\Support\ActiveInput;
 use Fuzz\Support\TargetSerializer;
 use Fuzz\ValueObjects\FuzzConfiguration;
 use Fuzz\ValueObjects\FuzzResult;
@@ -36,7 +37,7 @@ final readonly class FuzzWorker
     public function run(string $jobDir): void
     {
         $configuration = $this->loadJob($jobDir);
-        $recorder = new TargetRecorder($configuration->allowedExceptions);
+        $recorder = new TargetRecorder($configuration->allowedExceptions, ActiveInput::open($jobDir));
         $fuzzer = $this->createFuzzer($configuration, $jobDir);
 
         $this->reportEarlyShutdown($fuzzer, $recorder, $configuration, $jobDir);
