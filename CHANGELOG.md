@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Default library and crash directories are named after the test's file and name, so tests no longer share them. Existing `.pest/fuzz-library` directories are no longer used unless you pass a name to `run()`.
 - The worker always uses the PHP binary that is running the tests.
+- Requires `pestphp/pest` directly instead of `pestphp/pest-plugin`.
 
 ### Fixed
 
@@ -29,3 +30,4 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Removed
 
 - The unused `FuzzTargetInterface` and `Plugin` classes.
+- The internal worker script is no longer installed to `vendor/bin`.

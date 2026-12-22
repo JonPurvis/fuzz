@@ -131,7 +131,7 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 | `libraryDir(string)` | Where interesting inputs are kept (default `.pest/fuzz-library/{hash}`, unique to each test) |
 | `crashDir(string)` | Where crashes are saved (default `.pest/fuzz-crashes/{hash}`, unique to each test) |
 | `saveCrashes(bool)` | Persist crashing inputs to `crashDir` as `crash-*.txt` (default `true`; does not suppress the failure) |
-| `allow(array)` | Domain exception classes to ignore |
+| `allow(array)` | Exception classes that don't count as crashes. Replaces the default of `[Exception::class]`, so any exception you don't list becomes a crash |
 | `run(?string)` | Execute in an isolated worker. `{hash}` comes from the test's file and name; pass a name to use that instead, so the directories survive renaming the test |
 
 - **Seed** - starting example you provide
