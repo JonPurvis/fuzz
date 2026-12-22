@@ -66,6 +66,16 @@ final class MisbehavingTarget
         }
     }
 
+    public static function alwaysThrowsException(): never
+    {
+        throw new \RuntimeException('Not set up.');
+    }
+
+    public static function alwaysThrowsDifferentExceptions(string $input): never
+    {
+        throw strlen($input) > 2 ? new \RuntimeException('Too long.') : new \LengthException('Too short.');
+    }
+
     public static function callsExit(): never
     {
         exit(0);

@@ -25,6 +25,10 @@ final class TargetRecorder
 
     private ?string $crashMessage = null;
 
+    private ?Throwable $ignoredException = null;
+
+    private bool $outcomesVary = false;
+
     /**
      * @param  list<class-string<Throwable>>  $allowedExceptions
      */
@@ -41,6 +45,7 @@ final class TargetRecorder
             try {
                 $this->progress->write($input);
                 $target($input);
+                $this->outcomesVary = true;
             } catch (Throwable $throwable) {
                 $thrown = $this->isFailedAssertion($throwable)
                     // Assertion failures are Exceptions, which php-fuzzer allows by default.
@@ -49,6 +54,8 @@ final class TargetRecorder
 
                 if (! $this->isAllowed($thrown)) {
                     $this->recordCrash((string) $throwable);
+                } else {
+                    $this->recordIgnored($throwable);
                 }
 
                 throw $thrown;
@@ -77,6 +84,27 @@ final class TargetRecorder
     public function crashMessage(): ?string
     {
         return $this->crashMessage;
+    }
+
+    /**
+     * The exception that every single input threw, if there is one. The target may
+     * never have got as far as the code it was meant to test.
+     */
+    public function onlyOutcome(): ?Throwable
+    {
+        return $this->outcomesVary ? null : $this->ignoredException;
+    }
+
+    private function recordIgnored(Throwable $throwable): void
+    {
+        $this->ignoredException ??= $throwable;
+
+        // Skipping an input is a deliberate choice by the target.
+        if ($throwable::class !== $this->ignoredException::class
+            || $throwable instanceof SkippedTest
+            || $throwable instanceof IncompleteTest) {
+            $this->outcomesVary = true;
+        }
     }
 
     private function recordCrash(string $message): void

@@ -95,6 +95,8 @@ fuzz(function (string $json): void {
 
 The target runs in a separate process, so it can't use `$this`. Start the closure on a different line from the test's own closure, otherwise the wrong one may be picked up.
 
+Only Composer's autoloader is loaded in that process. Anything your test suite or framework sets up, such as a container, configuration or database connection, isn't there, so fuzz code that works without it or set up what it needs inside the target. If every input throws the same exception, the test fails rather than passing without having tested anything. Pass the exception to `allow()` if that's what you expect.
+
 Unlike a dataset, this does **not** check a fixed list of JSON strings. It **searches**:
 
 1. Starts from `seed(...)` - your known-good examples become the initial library.

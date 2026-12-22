@@ -16,6 +16,7 @@ use PhpFuzzer\Fuzzer;
 use PHPUnit\TextUI\Configuration\Registry;
 use ReflectionMethod;
 use ReflectionProperty;
+use Throwable;
 
 /**
  * Runs inside the isolated process. Reads the job that ProcessRunner
@@ -145,7 +146,12 @@ final readonly class FuzzWorker
         $crashInput = $recorder->crashInput();
 
         $result = $crashInput === null
-            ? FuzzResult::success($runs, $corpus->getNumFeatures(), $corpus->getNumCorpusEntries())
+            ? FuzzResult::success(
+                $runs,
+                $corpus->getNumFeatures(),
+                $corpus->getNumCorpusEntries(),
+                $this->describe($recorder->onlyOutcome()),
+            )
             : new FuzzResult(
                 crashed: true,
                 runs: $runs,
@@ -163,6 +169,13 @@ final readonly class FuzzWorker
         if (file_put_contents($path, $json) === false) {
             throw new FuzzException("Unable to write result [{$path}].");
         }
+    }
+
+    private function describe(?Throwable $throwable): ?string
+    {
+        return $throwable instanceof Throwable
+            ? $throwable::class.' ('.$throwable->getMessage().')'
+            : null;
     }
 
     private function saveCrash(FuzzConfiguration $configuration, string $input): ?string

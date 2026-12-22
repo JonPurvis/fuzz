@@ -6,6 +6,9 @@ namespace Fuzz\ValueObjects;
 
 final readonly class FuzzResult
 {
+    /**
+     * @param  string|null  $onlyOutcome  the ignored exception that every input threw, if they all threw the same one
+     */
     public function __construct(
         public bool $crashed,
         public int $runs,
@@ -15,6 +18,7 @@ final readonly class FuzzResult
         public ?string $exception = null,
         public ?string $crashPath = null,
         public string $message = '',
+        public ?string $onlyOutcome = null,
     ) {}
 
     public function crashed(): bool
@@ -41,6 +45,7 @@ final readonly class FuzzResult
             'exception' => $this->exception,
             'crashPath' => $this->crashPath,
             'message' => $this->message,
+            'onlyOutcome' => $this->onlyOutcome,
         ];
     }
 
@@ -64,10 +69,11 @@ final readonly class FuzzResult
             exception: isset($data['exception']) && is_string($data['exception']) ? $data['exception'] : null,
             crashPath: isset($data['crashPath']) && is_string($data['crashPath']) ? $data['crashPath'] : null,
             message: isset($data['message']) && is_string($data['message']) ? $data['message'] : '',
+            onlyOutcome: is_string($data['onlyOutcome'] ?? null) ? $data['onlyOutcome'] : null,
         );
     }
 
-    public static function success(int $runs, int $features, int $librarySize): self
+    public static function success(int $runs, int $features, int $librarySize, ?string $onlyOutcome = null): self
     {
         return new self(
             crashed: false,
@@ -75,6 +81,7 @@ final readonly class FuzzResult
             features: $features,
             librarySize: $librarySize,
             message: "Fuzz completed {$runs} runs without crashes (features: {$features}, library: {$librarySize}).",
+            onlyOutcome: $onlyOutcome,
         );
     }
 }

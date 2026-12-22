@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Default library and crash directories are named after the test's file and name, so tests no longer share them. Existing `.pest/fuzz-library` directories are no longer used unless you pass a name to `run()`.
 - The worker always uses the PHP binary that is running the tests.
 - Requires `pestphp/pest` directly instead of `pestphp/pest-plugin`.
+- A run fails if every input throws the same exception, unless you've called `allow()`, because the target may not have been tested.
 
 ### Fixed
 

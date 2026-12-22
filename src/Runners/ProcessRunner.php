@@ -47,6 +47,16 @@ final readonly class ProcessRunner
             throw new FuzzCrashException($this->formatCrashMessage($result));
         }
 
+        if ($result->onlyOutcome !== null
+            && $configuration->allowedExceptions === FuzzConfiguration::DEFAULT_ALLOWED_EXCEPTIONS) {
+            throw new FuzzException(
+                "Every input threw {$result->onlyOutcome}, so the target may not have been tested. "
+                .'Exceptions are ignored by default. The target runs in a separate process, without anything '
+                .'your test suite or framework has set up. If it should reject every input, pass the '
+                .'exception to allow().'
+            );
+        }
+
         return $result;
     }
 
