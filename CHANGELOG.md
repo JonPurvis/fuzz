@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Targets work when the app under test has set a signing key for `laravel/serializable-closure`.
 - `timeout()` works without the `pcntl` extension, and stops targets that catch the timeout error.
+- Coverage is tracked inside class methods used as targets, such as `fuzz(Parser::parse(...))`. Before, the fuzzer got no guidance from them.
 - Closures written inside a test can be used as targets.
 - Crash files from earlier runs no longer fail later runs.
 - Failed assertions such as `Assert::fail()` inside a target are reported as crashes.
