@@ -120,6 +120,8 @@ final readonly class FuzzWorker
             $error = new Error($message);
             (new ReflectionProperty(Error::class, 'file'))->setValue($error, $file);
             (new ReflectionProperty(Error::class, 'line'))->setValue($error, $line);
+            // The first frame is this handler.
+            (new ReflectionProperty(Error::class, 'trace'))->setValue($error, array_slice($error->getTrace(), 1));
 
             throw $error;
         });

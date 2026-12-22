@@ -116,6 +116,8 @@ it('treats warnings as crashes', function (): void {
     expect(fn (): FuzzResult => smallFuzz(MisbehavingTarget::triggersWarning(...))->run())
         ->toThrow(function (FuzzCrashException $exception): void {
             expect($exception->getMessage())->toContain('Something is wrong.')
+                ->toContain('trigger_error')
+                ->not->toContain('FuzzWorker')
                 ->not->toContain('php-fuzzer');
         });
 });
