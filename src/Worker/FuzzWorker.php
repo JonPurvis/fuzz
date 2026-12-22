@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fuzz\Worker;
 
+use Error;
 use Fuzz\Exceptions\FuzzException;
 use Fuzz\Library\LibraryManager;
 use Fuzz\Support\ActiveInput;
@@ -47,7 +48,7 @@ final readonly class FuzzWorker
         // are intercepted. Otherwise no coverage is collected.
         $fuzzer->startInstrumentation();
         $this->invoke($fuzzer, 'setupTimeoutHandler');
-        $this->invoke($fuzzer, 'setupErrorHandler');
+        $this->convertErrors();
 
         $target = $this->serializer->read($jobDir.DIRECTORY_SEPARATOR.'target.ser');
         $this->fuzzerConfig($fuzzer)->setTarget($recorder->wrap($target));
@@ -102,6 +103,26 @@ final readonly class FuzzWorker
         $this->setProperty($fuzzer, 'outputDir', $jobDir);
 
         return $fuzzer;
+    }
+
+    /**
+     * Turns PHP notices and warnings into errors that point at the code responsible.
+     * php-fuzzer's own handler points at itself, and treats deprecations as crashes
+     * even though they often come from a dependency.
+     */
+    private function convertErrors(): void
+    {
+        set_error_handler(static function (int $type, string $message, string $file, int $line): bool {
+            if (($type & error_reporting() & ~(E_DEPRECATED | E_USER_DEPRECATED)) === 0) {
+                return true;
+            }
+
+            $error = new Error($message);
+            (new ReflectionProperty(Error::class, 'file'))->setValue($error, $file);
+            (new ReflectionProperty(Error::class, 'line'))->setValue($error, $line);
+
+            throw $error;
+        });
     }
 
     private function reportEarlyShutdown(
