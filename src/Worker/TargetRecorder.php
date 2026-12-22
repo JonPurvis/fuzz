@@ -137,7 +137,11 @@ final class TargetRecorder
     private function withoutOwnFrames(string $message): string
     {
         return preg_replace(
-            '/\R#\d+ '.preg_quote(__FILE__, '/').'\(.*?\R#\d+ \{main\}/s',
+            [
+                '/\R#\d+ '.preg_quote(__FILE__, '/').'\(.*?\R#\d+ \{main\}/s',
+                // Nothing is left when the error happened in the target itself.
+                '/\RStack trace:(?=\z|\R\RNext )/',
+            ],
             '',
             $message,
         ) ?? $message;

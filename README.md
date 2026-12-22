@@ -85,6 +85,10 @@ test('webhook parser never fatals on hostile JSON', function (): void {
 });
 ```
 
+It doesn't take long to find an input that `eventName` can't handle. The test fails with the error, where it happened, and the exact bytes that caused it:
+
+<img src="art/crash-report.png" alt="Pest output for a failed fuzz test. The error is 'Trying to access array offset on null' in PayloadParser.php line 12, followed by where the crash was saved and a hex dump of the 38-byte payload, a slightly corrupted version of the first seed." width="980">
+
 The target can be a class method, as above, or a closure written inside the test:
 
 ```php
