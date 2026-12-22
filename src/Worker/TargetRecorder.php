@@ -54,10 +54,10 @@ final class TargetRecorder
     }
 
     /**
-     * Fatal errors end the process without unwinding the target, so an input
-     * that is still active during shutdown is the one that caused it.
+     * Fatal errors and exit() end the process without unwinding the target, so an
+     * input that is still active during shutdown is the one that caused it.
      */
-    public function recordFatalError(string $message): void
+    public function recordShutdown(string $message): void
     {
         if ($this->activeInput !== null) {
             $this->recordCrash($message);

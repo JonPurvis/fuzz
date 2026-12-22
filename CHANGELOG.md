@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Output containing "CRASH" is no longer mistaken for a crash.
 - Seeds and exception messages that are not valid UTF-8 no longer break the run.
 - Crashes on empty input include the payload.
-- Fatal errors in the target are reported as crashes.
+- Fatal errors, `exit()` and `ParseError`s in the target are reported as crashes, with the input that caused them.
 - Inline dictionary words may contain newlines and other control characters.
 - Temporary job directories are always removed.
 

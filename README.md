@@ -133,7 +133,7 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 |--|--|
 | `runs(int)` | Max target executions (default 1000) |
 | `maxLen(int)` | Max input byte length |
-| `timeout(int)` | Per-input seconds (`pcntl`) |
+| `timeout(int)` | Max seconds per input (default 3). Needs the `pcntl` extension, which Windows doesn't have: without it there is no time limit, so a target that never finishes hangs the test |
 | `withDictionary(array)` | `.dict` paths and/or keyword strings |
 | `seed(array)` | Starting example inputs (strings or files) |
 | `libraryDir(string)` | Where interesting inputs are kept (default `.pest/fuzz-library/{hash}`, unique to each test) |
@@ -145,7 +145,7 @@ Use **both**: datasets lock in known good/bad cases; fuzz hunts for the ones you
 - **Seed** - starting example you provide
 - **Library** - growing set of interesting inputs (kept because they found new code paths)
 - **Dictionary** - fragments the mutator may insert (`null`, `{`, `<script>`, …)
-- **Crash** - uncaught `Error` / fatal error / timeout / failed assertion or Pest expectation inside the target
+- **Crash** - uncaught `Error` / fatal error / `exit()` / timeout / failed assertion or Pest expectation inside the target
 
 ## Contributing
 
