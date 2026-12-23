@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- When a run fails, Pest highlights the test that started it instead of this package's code.
+
 ## [2.0.0] - 2026-12-22
 
 This release fixes crash detection and coverage. Fuzz tests written the way the README recommends now get real coverage guidance, so they find more.
