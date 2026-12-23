@@ -20,6 +20,7 @@ it('fluent chain mutates configuration without running the worker', function ():
         ->libraryDir('/tmp/fuzz-lib')
         ->crashDir('/tmp/fuzz-crash')
         ->saveCrashes(false)
+        ->bootstrap('tests/bootstrap.php')
         ->allow([InvalidPayloadException::class]);
 
     expect($call)->toBeInstanceOf(FuzzCall::class);
@@ -34,6 +35,7 @@ it('fluent chain mutates configuration without running the worker', function ():
         ->and($config->libraryDir)->toBe('/tmp/fuzz-lib')
         ->and($config->crashDir)->toBe('/tmp/fuzz-crash')
         ->and($config->saveCrashes)->toBeFalse()
+        ->and($config->bootstrap)->toBe('tests/bootstrap.php')
         ->and($config->allowedExceptions)->toBe([InvalidPayloadException::class]);
 });
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `bootstrap()` loads a PHP file before the first input, so you can fuzz code that needs a booted framework.
+
 ## [2.0.1] - 2026-12-23
 
 ### Fixed

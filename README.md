@@ -110,7 +110,25 @@ Coverage is tracked in your classes, not in the closure itself, so keep closures
 
 The target runs in a separate process, so it can't use `$this`. Start the closure on a different line from the test's own closure, otherwise the wrong one may be picked up.
 
-Only Composer's autoloader is loaded in that process. Anything your test suite or framework sets up, such as a container, configuration or database connection, isn't there, so fuzz code that works without it or set up what it needs inside the target. If every input throws the same exception, the test fails rather than passing without having tested anything. Pass the exception to `allow()` if that's what you expect.
+Only Composer's autoloader is loaded in that process. Anything your test suite or framework sets up, such as a container, configuration or database connection, isn't there. If your code needs it, put the setup in a file and pass it to `bootstrap()`:
+
+```php
+fuzz(Closure::fromCallable([PayloadParser::class, 'eventName']))
+    ->bootstrap('tests/fuzz-bootstrap.php')
+    ->run();
+```
+
+For example, to boot a Laravel app:
+
+```php
+// tests/fuzz-bootstrap.php
+$app = require __DIR__.'/../bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+```
+
+The file is loaded once, before the first input, so anything your code changes in the app carries over from one input to the next. Its loading time doesn't count towards `timeout()`.
+
+If every input throws the same exception, the test fails rather than passing without having tested anything. Pass the exception to `allow()` if that's what you expect.
 
 Unlike a dataset, this does **not** check a fixed list of JSON strings. It **searches**:
 
@@ -166,6 +184,7 @@ Inputs are random, so a fuzz test can pass today and fail tomorrow without any c
 | `crashDir(string)` | Where crashes are saved (default `.pest/fuzz-crashes/{hash}`, unique to each test) |
 | `saveCrashes(bool)` | Persist crashing inputs to `crashDir` as `crash-*.txt` (default `true`; does not suppress the failure) |
 | `allow(array)` | Exception classes that don't count as crashes. Replaces the default of `[Exception::class]`, so any exception you don't list becomes a crash |
+| `bootstrap(string)` | PHP file to load before the first input, such as one that boots your framework. Relative paths start from the project root |
 | `run(?string)` | Execute in an isolated worker. `{hash}` comes from the test's file and name; pass a name to use that instead, so the directories survive renaming the test |
 
 - **Seed** - starting example you provide

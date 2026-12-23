@@ -52,8 +52,8 @@ final readonly class ProcessRunner
             throw new FuzzException(
                 "Every input threw {$result->onlyOutcome}, so the target may not have been tested. "
                 .'Exceptions are ignored by default. The target runs in a separate process, without anything '
-                .'your test suite or framework has set up. If it should reject every input, pass the '
-                .'exception to allow().'
+                .'your test suite or framework has set up. To set something up first, use bootstrap(). '
+                .'If it should reject every input, pass the exception to allow().'
             );
         }
 
@@ -68,6 +68,11 @@ final readonly class ProcessRunner
     ): void {
         $libraryDir = $configuration->resolvedLibraryDir($basePath);
         $crashDir = $configuration->resolvedCrashDir($basePath);
+        $bootstrap = $configuration->resolvedBootstrap($basePath);
+
+        if ($bootstrap !== null && ! is_file($bootstrap)) {
+            throw new FuzzException("Bootstrap file [{$bootstrap}] does not exist.");
+        }
 
         $this->library->ensureDirectory($jobDir);
         $this->library->ensureDirectory($crashDir);
@@ -77,6 +82,7 @@ final readonly class ProcessRunner
             ...$configuration->toArray(),
             'libraryDir' => $libraryDir,
             'crashDir' => $crashDir,
+            'bootstrap' => $bootstrap,
             'dictionary' => $this->library->materializeDictionaries($jobDir, $configuration->dictionary),
             'autoload' => implode(DIRECTORY_SEPARATOR, [$basePath, 'vendor', 'autoload.php']),
         ];

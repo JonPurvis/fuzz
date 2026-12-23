@@ -94,6 +94,17 @@ final class FuzzCall
         return $this;
     }
 
+    /**
+     * A PHP file to load in the worker before the first input, such as one that
+     * boots a framework. Relative paths start from the project root.
+     */
+    public function bootstrap(string $path): self
+    {
+        $this->configuration = $this->configuration->withBootstrap($path);
+
+        return $this;
+    }
+
     public function configuration(): FuzzConfiguration
     {
         return $this->configuration;
