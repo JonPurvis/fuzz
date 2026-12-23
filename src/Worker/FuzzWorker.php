@@ -44,9 +44,15 @@ final readonly class FuzzWorker
 
         $this->reportEarlyShutdown($fuzzer, $recorder, $configuration, $jobDir);
 
-        // Instrument before deserializing the target, so the classes it autoloads
+        // Instrument before loading any of the user's code, so the classes it autoloads
         // are intercepted. Otherwise no coverage is collected.
         $fuzzer->startInstrumentation();
+
+        // Frameworks install their own error and signal handlers, so ours go in afterwards.
+        if ($configuration->bootstrap !== null) {
+            (new BootstrapFile($configuration->bootstrap))->load();
+        }
+
         $this->invoke($fuzzer, 'setupTimeoutHandler');
         $this->convertErrors();
 

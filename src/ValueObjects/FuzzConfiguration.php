@@ -34,6 +34,7 @@ final readonly class FuzzConfiguration
         public bool $saveCrashes = true,
         public array $allowedExceptions = self::DEFAULT_ALLOWED_EXCEPTIONS,
         public ?string $description = null,
+        public ?string $bootstrap = null,
     ) {}
 
     public function withRuns(int $runs): self
@@ -95,6 +96,11 @@ final readonly class FuzzConfiguration
         return $this->with(['description' => $description]);
     }
 
+    public function withBootstrap(string $bootstrap): self
+    {
+        return $this->with(['bootstrap' => $bootstrap]);
+    }
+
     public function testHash(): string
     {
         return substr(hash('sha256', $this->description ?? 'fuzz'), 0, 12);
@@ -108,6 +114,11 @@ final readonly class FuzzConfiguration
     public function resolvedCrashDir(string $basePath): string
     {
         return $this->resolveDir($basePath, $this->crashDir, 'fuzz-crashes');
+    }
+
+    public function resolvedBootstrap(string $basePath): ?string
+    {
+        return $this->bootstrap === null ? null : $this->resolvePath($basePath, $this->bootstrap);
     }
 
     /**
@@ -126,6 +137,7 @@ final readonly class FuzzConfiguration
             'saveCrashes' => $this->saveCrashes,
             'allowedExceptions' => $this->allowedExceptions,
             'description' => $this->description,
+            'bootstrap' => $this->bootstrap,
         ];
     }
 
@@ -150,6 +162,7 @@ final readonly class FuzzConfiguration
             saveCrashes: is_bool($data['saveCrashes'] ?? null) ? $data['saveCrashes'] : true,
             allowedExceptions: $allowed,
             description: is_string($data['description'] ?? null) ? $data['description'] : null,
+            bootstrap: is_string($data['bootstrap'] ?? null) ? $data['bootstrap'] : null,
         );
     }
 
@@ -166,7 +179,12 @@ final readonly class FuzzConfiguration
     {
         $dir ??= implode(DIRECTORY_SEPARATOR, ['.pest', $default, $this->testHash()]);
 
-        return $this->isAbsolutePath($dir) ? $dir : $basePath.DIRECTORY_SEPARATOR.$dir;
+        return $this->resolvePath($basePath, $dir);
+    }
+
+    private function resolvePath(string $basePath, string $path): string
+    {
+        return $this->isAbsolutePath($path) ? $path : $basePath.DIRECTORY_SEPARATOR.$path;
     }
 
     /**

@@ -40,7 +40,7 @@ final class TargetSerializer
             if (! method_exists($target['class'], $target['method'])) {
                 throw new FuzzException(
                     "Unable to load the fuzz target {$target['class']}::{$target['method']}(). "
-                    .'The worker can only use classes that Composer can autoload.'
+                    .'The worker can only use classes that Composer can autoload, or that bootstrap() loads.'
                 );
             }
 
