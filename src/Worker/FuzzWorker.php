@@ -15,6 +15,7 @@ use PhpFuzzer\Config;
 use PhpFuzzer\Corpus;
 use PhpFuzzer\Fuzzer;
 use PHPUnit\TextUI\Configuration\Registry;
+use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
 use Throwable;
@@ -114,12 +115,16 @@ final readonly class FuzzWorker
     /**
      * Turns PHP notices and warnings into errors that point at the code responsible.
      * php-fuzzer's own handler points at itself, and treats deprecations as crashes
-     * even though they often come from a dependency.
+     * even though they often come from a dependency. Warnings raised by php-fuzzer's
+     * own code, such as when a mutation overflows an integer, say nothing about the target.
      */
     private function convertErrors(): void
     {
-        set_error_handler(static function (int $type, string $message, string $file, int $line): bool {
-            if (($type & error_reporting() & ~(E_DEPRECATED | E_USER_DEPRECATED)) === 0) {
+        $fuzzerDir = dirname((string) (new ReflectionClass(Fuzzer::class))->getFileName()).DIRECTORY_SEPARATOR;
+
+        set_error_handler(static function (int $type, string $message, string $file, int $line) use ($fuzzerDir): bool {
+            if (($type & error_reporting() & ~(E_DEPRECATED | E_USER_DEPRECATED)) === 0
+                || str_starts_with($file, $fuzzerDir)) {
                 return true;
             }
 
