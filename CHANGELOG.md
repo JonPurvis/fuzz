@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-27
+
+### Fixed
+
+- On PHP 8.5, runs no longer fail with "Fuzz worker failed" when php-fuzzer overflows an integer while mutating an input.
+
 ## [2.1.0] - 2026-12-23
 
 ### Added
@@ -81,7 +87,8 @@ Crash reports:
 
 See the [releases on GitHub](https://github.com/JonPurvis/fuzz/releases).
 
-[Unreleased]: https://github.com/JonPurvis/fuzz/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/JonPurvis/fuzz/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/JonPurvis/fuzz/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/JonPurvis/fuzz/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/JonPurvis/fuzz/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/JonPurvis/fuzz/compare/v1.1.1...v2.0.0
