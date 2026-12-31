@@ -55,7 +55,7 @@ it('runs a closure that uses another closure from the test', function (): void {
 });
 
 it('reports crashes in a closure written inside a test', function (): void {
-    $call = inlineFuzz(function (string $input): void {
+    $call = inlineFuzz(function (string $input): never {
         throw new Error('Inline crash.');
     });
 
