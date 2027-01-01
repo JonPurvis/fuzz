@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On PHP 8.6, seeds and dictionary entries containing null bytes no longer throw a `ValueError`.
+
 ## [2.1.1] - 2026-12-27
 
 ### Fixed
