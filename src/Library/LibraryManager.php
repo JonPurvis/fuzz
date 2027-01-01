@@ -54,7 +54,7 @@ final class LibraryManager
         $paths = [];
 
         foreach ($seeds as $index => $seed) {
-            if (is_file($seed)) {
+            if ($this->isFile($seed)) {
                 $contents = file_get_contents($seed);
                 if ($contents === false) {
                     throw new RuntimeException("Unable to read seed file [{$seed}].");
@@ -80,7 +80,7 @@ final class LibraryManager
         $inline = [];
 
         foreach ($entries as $entry) {
-            if (is_file($entry)) {
+            if ($this->isFile($entry)) {
                 $paths[] = realpath($entry) ?: $entry;
             } else {
                 $inline[] = $entry;
@@ -101,6 +101,14 @@ final class LibraryManager
         }
 
         return $paths;
+    }
+
+    /**
+     * Raw inputs can contain null bytes, which is_file() rejects with a ValueError as of PHP 8.6.
+     */
+    private function isFile(string $value): bool
+    {
+        return ! str_contains($value, "\0") && is_file($value);
     }
 
     public function deleteDirectory(string $path): void
